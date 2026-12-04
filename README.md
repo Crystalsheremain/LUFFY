@@ -283,6 +283,30 @@ LUFFY/
 - [ ] **luffy/verl/verl/workers/sharding_manager/megatron_vllm.py:253** - (sgm): this may not be true for FSDP -> vLLM
 - [ ] **luffy/verl/verl/workers/sharding_manager/megatron_vllm.py:323** - (zhangchi.usc1992) We can consider copy non-tp weight to another infer buffer.
 
+### luffy/deepscaler/utils.py
+
+- [ ] L45: TODO: Add logging for API calls and errors
+- [ ] L46: TODO: Support batch processing for multiple prompts
+- [ ] L47: TODO: Add timeout configuration for API calls
+- [ ] L107: TODO: Implement Vertex AI initialization and authentication
+- [ ] L108: TODO: Configure safety settings for content generation
+- [ ] L109: TODO: Set up GenerativeModel with proper system instructions
+- [ ] L110: TODO: Implement retry logic with exponential backoff
+- [ ] L111: TODO: Add comprehensive error handling for API access issues
+- [ ] L112: TODO: Handle rate limiting and quota management
+- [ ] L113: TODO: Implement response validation and text extraction
+- [ ] L114: TODO: Add support for different generation configurations
+
+### luffy/verl/verl/protocol.py
+
+- [ ] L114: TODO: Optimize memory usage during tensor reshaping
+- [ ] L115: TODO: Add support for different tensor types and shapes
+- [ ] L136: TODO: Optimize tensor view operations for performance
+- [ ] L137: TODO: Add error handling for invalid batch dimensions
+- [ ] L169: TODO(zhangchi.usc1992) add consistency check
+- [ ] L265: TODO: we can actually lift this restriction if needed
+- [ ] L351: TODO (zhangchi.usc1992) whether to copy
+
 ## 🤝 Contributing
 
 1. Pick a TODO item from the list above
