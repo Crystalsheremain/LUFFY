@@ -1,0 +1,147 @@
+name: Update README TODO List
+
+on:
+  push:
+  workflow_dispatch:
+
+permissions:
+  contents: write
+
+jobs:
+  update-readme:
+    runs-on: ubuntu-latest
+    if: github.event.head_commit.message != 'chore: update README TODO list [skip ci]'
+    steps:
+      - name: Checkout dev
+        uses: actions/checkout@v4
+        with:
+          ref: dev
+          token: ${{ secrets.GITHUB_TOKEN }}
+          fetch-depth: 0
+
+      - name: Apply targeted README TODO updates
+        run: |
+          python3 - <<'PY'
+          from pathlib import Path
+
+          readme = Path('README.md')
+          text = readme.read_text(encoding='utf-8')
+
+          replacements = [
+              (
+                  '''- [ ] **luffy/deepscaler/utils.py:45** - Implement OpenAI API client initialization
+- [ ] **luffy/deepscaler/utils.py:46** - Add proper authentication handling
+- [ ] **luffy/deepscaler/utils.py:47** - Implement exponential backoff retry logic for rate limits
+- [ ] **luffy/deepscaler/utils.py:48** - Add comprehensive error handling for different API errors
+- [ ] **luffy/deepscaler/utils.py:49** - Implement response parsing and validation
+- [ ] **luffy/deepscaler/utils.py:50** - Add logging for API calls and errors
+- [ ] **luffy/deepscaler/utils.py:51** - Support batch processing for multiple prompts
+- [ ] **luffy/deepscaler/utils.py:52** - Add timeout configuration for API calls''',
+                  '''- [ ] **luffy/deepscaler/utils.py:45** - Add logging for API calls and errors
+- [ ] **luffy/deepscaler/utils.py:46** - Support batch processing for multiple prompts
+- [ ] **luffy/deepscaler/utils.py:47** - Add timeout configuration for API calls'''
+              ),
+              (
+                  '''- [ ] **luffy/deepscaler/utils.py:88** - Implement Vertex AI initialization and authentication
+- [ ] **luffy/deepscaler/utils.py:89** - Configure safety settings for content generation
+- [ ] **luffy/deepscaler/utils.py:90** - Set up GenerativeModel with proper system instructions
+- [ ] **luffy/deepscaler/utils.py:91** - Implement retry logic with exponential backoff
+- [ ] **luffy/deepscaler/utils.py:92** - Add comprehensive error handling for API access issues
+- [ ] **luffy/deepscaler/utils.py:93** - Handle rate limiting and quota management
+- [ ] **luffy/deepscaler/utils.py:94** - Implement response validation and text extraction
+- [ ] **luffy/deepscaler/utils.py:95** - Add support for different generation configurations''',
+                  '''- [ ] **luffy/deepscaler/utils.py:83** - Implement Vertex AI initialization and authentication
+- [ ] **luffy/deepscaler/utils.py:84** - Configure safety settings for content generation
+- [ ] **luffy/deepscaler/utils.py:85** - Set up GenerativeModel with proper system instructions
+- [ ] **luffy/deepscaler/utils.py:86** - Implement retry logic with exponential backoff
+- [ ] **luffy/deepscaler/utils.py:87** - Add comprehensive error handling for API access issues
+- [ ] **luffy/deepscaler/utils.py:88** - Handle rate limiting and quota management
+- [ ] **luffy/deepscaler/utils.py:89** - Implement response validation and text extraction
+- [ ] **luffy/deepscaler/utils.py:90** - Add support for different generation configurations'''
+              ),
+              (
+                  '''- [ ] **luffy/verl/verl/protocol.py:114** - Implement batch dimension folding for efficient processing
+- [ ] **luffy/verl/verl/protocol.py:115** - Add validation for batch size compatibility
+- [ ] **luffy/verl/verl/protocol.py:116** - Handle edge cases where batch_size is not divisible by new_batch_size
+- [ ] **luffy/verl/verl/protocol.py:117** - Optimize memory usage during tensor reshaping
+- [ ] **luffy/verl/verl/protocol.py:118** - Add support for different tensor types and shapes''',
+                  '''- [ ] **luffy/verl/verl/protocol.py:114** - Optimize memory usage during tensor reshaping
+- [ ] **luffy/verl/verl/protocol.py:115** - Add support for different tensor types and shapes'''
+              ),
+              (
+                  '''- [ ] **luffy/verl/verl/protocol.py:131** - Implement batch dimension unfolding functionality
+- [ ] **luffy/verl/verl/protocol.py:132** - Add support for variable batch dimensions
+- [ ] **luffy/verl/verl/protocol.py:133** - Optimize tensor view operations for performance
+- [ ] **luffy/verl/verl/protocol.py:134** - Handle non-tensor batch data reshaping properly
+- [ ] **luffy/verl/verl/protocol.py:135** - Add error handling for invalid batch dimensions''',
+                  '''- [ ] **luffy/verl/verl/protocol.py:136** - Optimize tensor view operations for performance
+- [ ] **luffy/verl/verl/protocol.py:137** - Add error handling for invalid batch dimensions'''
+              ),
+              (
+                  '- [ ] **luffy/verl/verl/protocol.py:156** - (zhangchi.usc1992) add consistency check',
+                  '- [ ] **luffy/verl/verl/protocol.py:169** - (zhangchi.usc1992) add consistency check'
+              ),
+              (
+                  '- [ ] **luffy/verl/verl/protocol.py:252** - we can actually lift this restriction if needed',
+                  '- [ ] **luffy/verl/verl/protocol.py:265** - we can actually lift this restriction if needed'
+              ),
+              (
+                  '- [ ] **luffy/verl/verl/protocol.py:338** - (zhangchi.usc1992) whether to copy',
+                  '- [ ] **luffy/verl/verl/protocol.py:351** - (zhangchi.usc1992) whether to copy'
+              ),
+          ]
+
+          for index, (old, new) in enumerate(replacements, start=1):
+              count = text.count(old)
+              if count != 1:
+                  raise SystemExit(f'Replacement {index}: expected exactly 1 match, found {count}')
+              text = text.replace(old, new, 1)
+
+          readme.write_text(text, encoding='utf-8')
+
+          expected_todo_lines = {
+              'luffy/deepscaler/utils.py': {
+                  45: 'Add logging',
+                  46: 'Support batch processing',
+                  47: 'Add timeout',
+                  83: 'Implement Vertex AI',
+                  84: 'Configure safety settings',
+                  85: 'Set up GenerativeModel',
+                  86: 'Implement retry logic',
+                  87: 'Add comprehensive error handling',
+                  88: 'Handle rate limiting',
+                  89: 'Implement response validation',
+                  90: 'Add support for different generation configurations',
+              },
+              'luffy/verl/verl/protocol.py': {
+                  114: 'Optimize memory usage',
+                  115: 'Add support for different tensor types',
+                  136: 'Optimize tensor view operations',
+                  137: 'Add error handling for invalid batch dimensions',
+                  169: 'add consistency check',
+                  265: 'we can actually lift this restriction',
+                  351: 'whether to copy',
+              },
+          }
+
+          for path, lines in expected_todo_lines.items():
+              source_lines = Path(path).read_text(encoding='utf-8').splitlines()
+              for line_number, needle in lines.items():
+                  source_line = source_lines[line_number - 1]
+                  if 'TODO' not in source_line or needle.lower() not in source_line.lower():
+                      raise SystemExit(f'Verification failed for {path}:{line_number}: {source_line!r}')
+
+          print('All README replacements and source line verifications passed.')
+          PY
+
+      - name: Commit and push README update
+        run: |
+          git config user.name "Crystalsheremain"
+          git config user.email "351289441+Crystalsheremain@users.noreply.github.com"
+          git add README.md
+          if git diff --cached --quiet; then
+            echo 'No README changes to commit.'
+            exit 0
+          fi
+          git commit -m "chore: update README TODO list [skip ci]"
+          git push origin dev
