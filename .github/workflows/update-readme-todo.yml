@@ -1,8 +1,138 @@
-name: test-trigger
+name: update-readme-todo
 on:
   push:
+    branches: [dev]
+  workflow_dispatch:
+permissions:
+  contents: write
 jobs:
-  test:
+  update-readme:
     runs-on: ubuntu-latest
     steps:
-      - run: echo hello
+      - uses: actions/checkout@v4
+        with:
+          fetch-depth: 0
+          token: ${{ secrets.GITHUB_TOKEN }}
+      - name: Fetch main baseline
+        run: |
+          git fetch origin main --no-tags || true
+          if [ -z "$(git merge-base origin/main HEAD 2>/dev/null)" ]; then
+            git fetch origin main --unshallow --no-tags
+          fi
+      - name: Rebuild changed TODO blocks
+        shell: bash
+        run: |
+          python3 - <<'PY'
+          import re
+          import subprocess
+          import sys
+          from pathlib import Path
+
+          def git(args, check=True):
+              p = subprocess.run(['git'] + args, text=True, capture_output=True)
+              if check and p.returncode != 0:
+                  print(p.stdout)
+                  print(p.stderr, file=sys.stderr)
+                  raise SystemExit(p.returncode)
+              return p.stdout
+
+          status = git(['diff', '--name-status', '-M', 'origin/main...HEAD', '--', '*.py'])
+          print('CHANGED PY FILES:\n' + status)
+
+          changed = {}
+          for raw in status.splitlines():
+              if not raw.strip():
+                  continue
+              parts = raw.split('\t')
+              st = parts[0]
+              if st.startswith('R') or st.startswith('C'):
+                  old_path, new_path = parts[1], parts[2]
+                  if st.startswith('R'):
+                      changed[old_path] = False
+                  changed[new_path] = True
+              else:
+                  changed[parts[-1]] = (st != 'D')
+
+          todo_re = re.compile(r'#\s*(TODO\b.*)$')
+
+          def parse_todos(path):
+              p = Path(path)
+              if not p.is_file():
+                  return []
+              lines = p.read_text(encoding='utf-8', errors='replace').splitlines()
+              items = []
+              for lineno, line in enumerate(lines, 1):
+                  m = todo_re.search(line)
+                  if m:
+                      items.append((lineno, m.group(1).strip()))
+              return items
+
+          print('ALL PYTHON TODOS IN DEV:')
+          for p in sorted(x for x in Path('.').rglob('*.py') if '.git' not in x.parts):
+              items = parse_todos(p)
+              if items:
+                  print(p)
+                  for lineno, text in items:
+                      print(f'  L{lineno}: {text}')
+
+          readme = Path('README.md')
+          original = readme.read_text(encoding='utf-8')
+          title = '### 📝 Complete TODO List'
+          title_start = original.index(title)
+          section_start = title_start + len(title)
+          next_heading = re.search(r'^##\s+', original[section_start:], re.M)
+          section_end = section_start + next_heading.start() if next_heading else len(original)
+          prefix = original[:section_start]
+          section = original[section_start:section_end]
+          suffix = original[section_end:]
+
+          header_re = re.compile(r'^###\s+(?P<path>.+?)\s*$', re.M)
+          headers = list(header_re.finditer(section))
+          blocks = {}
+          preamble = section[:headers[0].start()] if headers else section
+          for i, h in enumerate(headers):
+              path = h.group('path').strip()
+              end = headers[i + 1].start() if i + 1 < len(headers) else len(section)
+              blocks[path] = section[h.start():end].strip('\n')
+
+          def render_block(path, items):
+              lines = [f'### {path}', '']
+              for lineno, text in items:
+                  lines.append(f'- [ ] L{lineno}: {text}')
+              return '\n'.join(lines)
+
+          for path, exists in changed.items():
+              if not path.endswith('.py'):
+                  continue
+              if not exists:
+                  blocks.pop(path, None)
+                  continue
+              items = parse_todos(path)
+              if items:
+                  blocks[path] = render_block(path, items)
+              else:
+                  blocks.pop(path, None)
+
+          ordered = [blocks[path] for path in sorted(blocks)]
+          new_section = preamble.rstrip('\n') + '\n\n' + '\n\n'.join(ordered)
+          if ordered:
+              new_section += '\n\n'
+          new_readme = prefix + new_section + suffix
+
+          if new_readme != original:
+              readme.write_text(new_readme, encoding='utf-8')
+              print('README.md updated')
+          else:
+              print('README.md unchanged')
+          PY
+      - name: Commit and push README
+        run: |
+          git config user.name "github-actions[bot]"
+          git config user.email "41898282+github-actions[bot]@users.noreply.github.com"
+          git add README.md
+          if git diff --cached --quiet; then
+            echo "No README changes to commit"
+            exit 0
+          fi
+          git commit -m "chore: update README TODO list [skip ci]"
+          git push origin HEAD:dev
