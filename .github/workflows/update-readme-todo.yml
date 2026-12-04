@@ -19,7 +19,9 @@ jobs:
           if [ -z "$(git merge-base origin/main HEAD 2>/dev/null)" ]; then
             git fetch origin main --unshallow --no-tags
           fi
-      - name: Rebuild changed TODO blocks
+      - name: Restore README baseline from main
+        run: git show origin/main:README.md > README.md
+      - name: Update changed TODO entries
         shell: bash
         run: |
           python3 - <<'PY'
@@ -64,16 +66,10 @@ jobs:
               for lineno, line in enumerate(lines, 1):
                   m = todo_re.search(line)
                   if m:
-                      items.append((lineno, m.group(1).strip()))
+                      text = m.group(1).strip()
+                      text = re.sub(r'^TODO\s*:?\s*', '', text).strip()
+                      items.append((lineno, text))
               return items
-
-          print('ALL PYTHON TODOS IN DEV:')
-          for p in sorted(x for x in Path('.').rglob('*.py') if '.git' not in x.parts):
-              items = parse_todos(p)
-              if items:
-                  print(p)
-                  for lineno, text in items:
-                      print(f'  L{lineno}: {text}')
 
           readme = Path('README.md')
           original = readme.read_text(encoding='utf-8')
@@ -86,37 +82,39 @@ jobs:
           section = original[section_start:section_end]
           suffix = original[section_end:]
 
-          header_re = re.compile(r'^###\s+(?P<path>.+?)\s*$', re.M)
-          headers = list(header_re.finditer(section))
-          blocks = {}
-          preamble = section[:headers[0].start()] if headers else section
-          for i, h in enumerate(headers):
-              path = h.group('path').strip()
-              end = headers[i + 1].start() if i + 1 < len(headers) else len(section)
-              blocks[path] = section[h.start():end].strip('\n')
-
-          def render_block(path, items):
-              lines = [f'### {path}', '']
-              for lineno, text in items:
-                  lines.append(f'- [ ] L{lineno}: {text}')
-              return '\n'.join(lines)
+          entry_re = re.compile(r'^- \[ \] \*\*(?P<path>.+?):(?P<line>\d+)\*\* - (?P<text>.*)$')
+          preamble = []
+          entries = {}
+          seen_entry = False
+          for line in section.splitlines():
+              m = entry_re.match(line)
+              if m:
+                  seen_entry = True
+                  entries.setdefault(m.group('path'), []).append((int(m.group('line')), m.group('text')))
+              elif not seen_entry:
+                  preamble.append(line)
+              else:
+                  print('Ignoring non-entry line in TODO section:', line)
 
           for path, exists in changed.items():
               if not path.endswith('.py'):
                   continue
               if not exists:
-                  blocks.pop(path, None)
+                  entries.pop(path, None)
                   continue
               items = parse_todos(path)
+              print('UPDATED', path, items)
               if items:
-                  blocks[path] = render_block(path, items)
+                  entries[path] = items
               else:
-                  blocks.pop(path, None)
+                  entries.pop(path, None)
 
-          ordered = [blocks[path] for path in sorted(blocks)]
-          new_section = preamble.rstrip('\n') + '\n\n' + '\n\n'.join(ordered)
-          if ordered:
-              new_section += '\n\n'
+          all_entries = []
+          for path in sorted(entries):
+              for lineno, text in sorted(entries[path], key=lambda item: item[0]):
+                  all_entries.append(f'- [ ] **{path}:{lineno}** - {text}')
+
+          new_section = '\n'.join(preamble).rstrip('\n') + '\n\n' + '\n'.join(all_entries) + '\n\n'
           new_readme = prefix + new_section + suffix
 
           if new_readme != original:
